@@ -1,0 +1,101 @@
+# =============================================================================
+# GitHub Actions Workflow : Build Windows Executable
+# =============================================================================
+# Ce fichier décrit une suite d'étapes automatisées (appelée "workflow") qui
+# s'exécutent sur les serveurs de GitHub. Le but est de transformer notre code
+# Python en un fichier .exe Windows téléchargeable.
+#
+# Pour déclencher ce workflow, deux options :
+#   1. Pousser un tag de version :  git tag v1.0.0 && git push origin v1.0.0
+#   2. Manuellement depuis l'onglet "Actions" du dépôt GitHub (bouton "Run workflow")
+# =============================================================================
+
+# Nom du workflow, affiché dans l'onglet "Actions" de GitHub.
+name: Build Windows Executable
+
+# --- Déclencheurs ---
+# "on" définit QUAND ce workflow doit se lancer.
+on:
+  # Se déclenche quand on pousse un tag commençant par "v" (ex: v1.0.0, v2.3.1)
+  push:
+    tags:
+      - "v*"
+
+  # Permet aussi de lancer le workflow à la main depuis l'interface GitHub
+  # (onglet Actions > "Run workflow")
+  workflow_dispatch:
+
+# --- Permissions ---
+# Autorise le workflow à écrire dans le dépôt (nécessaire pour créer une Release
+# et y attacher le fichier .exe).
+permissions:
+  contents: write
+
+# --- Jobs ---
+# Un workflow contient un ou plusieurs "jobs" (tâches). Chaque job s'exécute
+# sur une machine virtuelle isolée hébergée par GitHub.
+jobs:
+
+  # Notre unique job : construire l'exécutable Windows.
+  build-windows:
+    # La machine virtuelle utilisée. "windows-latest" = dernière version de
+    # Windows Server disponible sur GitHub Actions.
+    runs-on: windows-latest
+
+    # --- Steps (étapes) ---
+    # Les étapes sont exécutées dans l'ordre, l'une après l'autre.
+    steps:
+
+      # Étape 1 : Récupérer le code source du dépôt sur la machine virtuelle.
+      # "uses" permet d'utiliser une action pré-faite par la communauté.
+      - uses: actions/checkout@v4
+
+      # Étape 2 : Installer "uv", notre gestionnaire de paquets Python.
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+
+      # Étape 3 : Installer Python 3.14 via uv.
+      - name: Set up Python
+        run: uv python install 3.14
+
+      # Étape 4 : Installer toutes les dépendances du projet (FastAPI, pywebview, etc.)
+      # définies dans pyproject.toml.
+      - name: Install dependencies
+        run: uv sync
+
+      # Étape 5 : Installer PyInstaller, l'outil qui transforme un script Python
+      # en exécutable .exe autonome.
+      - name: Install PyInstaller
+        run: uv pip install pyinstaller
+
+      # Étape 6 : Construire le .exe.
+      #   --name desktopapp      → nom du fichier généré (desktopapp.exe)
+      #   --onefile               → tout est empaqueté dans un seul fichier
+      #   --windowed              → pas de console noire au lancement (app graphique)
+      #   --add-data "...;..."    → inclut les fichiers sources dans l'exécutable
+      #   src/main.py             → le point d'entrée de l'application
+      - name: Build executable
+        run: >
+          uv run pyinstaller
+          --name desktopapp
+          --onefile
+          --windowed
+          --add-data "src/desktopapp;desktopapp"
+          src/main.py
+
+      # Étape 7 : Sauvegarder le .exe comme "artifact" (fichier téléchargeable
+      # depuis la page du workflow dans l'onglet Actions de GitHub).
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktopapp-windows
+          path: dist/desktopapp.exe
+
+      # Étape 8 : Si le workflow a été déclenché par un tag (ex: v1.0.0),
+      # créer automatiquement une "Release" GitHub et y joindre le .exe.
+      # Les utilisateurs pourront le télécharger depuis la page Releases du dépôt.
+      - name: Upload to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/desktopapp.exe

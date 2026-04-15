@@ -1,0 +1,13 @@
+{
+    "python-envs.defaultEnvManager": "ms-python.python:system",
+    "python.defaultInterpreterPath": "/Users/olivier/Repos/desktopApp/.venv/bin/python",
+    "python.pythonPath": "/Users/olivier/Repos/desktopApp/.venv/bin/python",
+    "python.analysis.extraPaths": [
+        "src"
+    ],
+    "python.analysis.diagnosticMode": "workspace",
+    "python.analysis.typeCheckingMode": "basic",
+    "python.analysis.autoImportCompletions": true,
+    "python.analysis.inlayHints.functionReturnTypes": true,
+    "python.analysis.inlayHints.variableTypes": true
+}
